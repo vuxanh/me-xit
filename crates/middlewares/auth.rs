@@ -69,10 +69,15 @@ where
             {
                 // Verify token against secret
                 // returns claim
-                let claim = state.tokenizer().decode_token(token).unwrap();
-
-                // Attach the claim in req extension
-                req.extensions_mut().insert(claim);
+                match state.tokenizer().decode_token(token) {
+                    Ok(claim) => {
+                        // Attach the claim in req extension
+                        req.extensions_mut().insert(claim);
+                    }
+                    Err(_) => {
+                        // TODO: Log the error here
+                    }
+                }
             }
         }
 

@@ -1,5 +1,3 @@
-use std::env::{self, VarError};
-
 use actix_web::{
     HttpResponse, Responder,
     cookie::{Cookie, SameSite, time::Duration},
@@ -190,40 +188,10 @@ where
 
 #[derive(Debug, Default, Getters)]
 pub struct UserRoutesConfig {
-    database_url: String,
-    database_max_connection: u32,
-    blacklist_url: String,
-    jwt_secret: String,
-}
-
-impl UserRoutesConfig {
-    pub fn new() -> Self {
-        Self {
-            ..Default::default()
-        }
-    }
-
-    pub fn build(mut self) -> UserResult<Self> {
-        if self.database_url == String::default() {
-            self.database_url =
-                env::var("DATABASE_URL").map_err(|e| map_var_err(e, "DATABASE_URL"))?
-        }
-        if self.database_max_connection == u32::default() {
-            self.database_max_connection = env::var("DATABASE_MAX_CONNECTION")
-                .unwrap_or("25".to_string())
-                .parse()
-                .unwrap_or(25);
-        }
-        if self.blacklist_url == String::default() {
-            self.blacklist_url = env::var("REDIS_BLACKLIST_URL")
-                .map_err(|e| map_var_err(e, "REDIS_BLACKLIST_URL"))?
-        }
-        if self.jwt_secret == String::default() {
-            self.jwt_secret = env::var("JWT_SECRET").map_err(|e| map_var_err(e, "JWT_SECRET"))?
-        }
-
-        Ok(self)
-    }
+    pub database_url: String,
+    pub database_max_connection: u32,
+    pub blacklist_cache_url: String,
+    pub jwt_secret: String,
 }
 
 #[derive(Debug, Clone)]
@@ -253,11 +221,12 @@ impl UserRoutes {
         Ok(Self { state })
     }
 
-    pub async fn default(config: &UserRoutesConfig) -> UserResult<Self> {
+    pub async fn default(config: UserRoutesConfig) -> UserResult<Self> {
         let repo =
             PgRepository::new(config.database_url(), config.database_max_connection()).await?;
 
-        let blacklist_repo = RedisBlacklistCachedRepository::new(config.blacklist_url()).await?;
+        let blacklist_repo =
+            RedisBlacklistCachedRepository::new(config.blacklist_cache_url()).await?;
 
         let tokenizer = JsonWebTokenizer::new(config.jwt_secret().as_bytes());
 
@@ -290,10 +259,6 @@ impl UserRoutes {
                 .service(handle_validate),
         );
     }
-}
-
-fn map_var_err(e: VarError, key: &str) -> UserError {
-    UserError::Config(format!("{} for key: {}", e.to_string(), key.to_string()))
 }
 
 fn map_json_payload_err(e: &JsonPayloadError) -> UserError {
@@ -332,20 +297,37 @@ fn map_response_err(e: UserError) -> HttpResponse {
 
 #[cfg(test)]
 mod test {
-    use std::env::VarError;
-
-    use error::UserError;
+    use config::{AppConfig, Config, Env};
     use ports::Authenticator;
+    use test_utils::setup_test_containers;
 
-    use crate::{
-        UserRoutes,
-        user::http::{UserRoutesConfig, map_var_err},
-    };
+    use crate::{UserRoutes, user::http::UserRoutesConfig};
 
     #[actix_web::test]
     async fn default_works() {
-        let config = UserRoutesConfig::new().build().unwrap();
-        let routes = UserRoutes::default(&config).await.unwrap();
+        setup_test_containers().await.unwrap();
+
+        let Config {
+            domain: _,
+            port: _,
+            database_port: _,
+            blacklist_cache_port: _,
+            database_url,
+            database_max_connection,
+            blacklist_cache_url,
+            jwt_secret,
+        } = AppConfig::new(Env::Development)
+            .get_config("./config")
+            .unwrap();
+
+        let routes = UserRoutes::default(UserRoutesConfig {
+            database_url,
+            database_max_connection,
+            blacklist_cache_url,
+            jwt_secret,
+        })
+        .await
+        .unwrap();
 
         routes
             .state
@@ -357,15 +339,12 @@ mod test {
             .await
             .expect("expect ok got error:");
     }
+}
 
-    #[actix_web::test]
-    async fn map_var_err_works() {
-        let err = map_var_err(VarError::NotPresent, "KEY");
+#[cfg(test)]
+#[dtor::dtor(unsafe)]
+fn after_test() {
+    use test_utils::cleanup;
 
-        assert!(matches!(err, UserError::Config(_)));
-        assert_eq!(
-            err.to_string(),
-            "Config error environment variable not found for key: KEY"
-        );
-    }
+    cleanup();
 }

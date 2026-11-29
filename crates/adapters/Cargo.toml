@@ -20,11 +20,19 @@ sqlx = { version = "0.9.0", features = [
     "chrono",
 ] }
 uuid = { version = "1.29.0", features = ["serde", "v4"] }
+dotenvy = "0.15.7"
+
 
 domain = { path = "../domain" }
 error = { path = "../error" }
 ports = { path = "../ports" }
 macros = { path = "../macros" }
+config = { path = "../config" }
+dtor = "1.0.7"
+
+[dev-dependencies]
+test-utils = { path = "../test-utils" }
+
 
 [lib]
 path = "lib.rs"
