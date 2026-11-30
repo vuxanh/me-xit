@@ -2,4 +2,4 @@
 /.cargo
 /.vscode
 /log/*
-.env
+/config/

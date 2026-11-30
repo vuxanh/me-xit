@@ -59,7 +59,9 @@ impl TryFrom<User> for RegisterUserCommandDTO {
 
 #[cfg(test)]
 mod test {
-    use chrono::{DateTime, Utc};
+    use std::assert_matches;
+
+use chrono::{DateTime, Utc};
     use domain::User;
     use error::UserError;
     use uuid::Uuid;
@@ -96,6 +98,6 @@ mod test {
 
         let user = RegisterUserCommandDTO::try_from(user).unwrap_err();
 
-        assert!(matches!(user, UserError::CodecError(_)));
+        assert_matches!(user, UserError::CodecError(_));
     }
 }
