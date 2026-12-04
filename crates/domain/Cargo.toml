@@ -5,9 +5,13 @@ edition = "2024"
 
 [dependencies]
 async-trait = "0.1.92"
-error = { path = "../error" }
-macros = { path = "../macros" }
 regex = "1.13.1"
+uuid = { version = "1.29.0", features = ["serde", "v4"] }
+chrono = { version = "0.4.45", features = ["serde"] }
+thiserror = "2.0.21"
+
+macros = { path = "../../utils/macros" }
+
 
 [lib]
 path = "lib.rs"

@@ -6,13 +6,14 @@ edition = "2024"
 [workspace]
 members = [
     "crates/adapters",
-    "crates/domain",
-    "crates/ports",
-    "crates/error",
-    "crates/containers",
-    "crates/middlewares",
+    "crates/application",
     "crates/config",
-    "crates/test-utils",
+    "crates/domain",
+    "crates/error",
+    "crates/middlewares",
+    "crates/ports",
+    "utils/containers",
+    "utils/test-utils",
 ]
 
 [dependencies]
@@ -25,12 +26,13 @@ middlewares = { path = "./crates/middlewares" }
 config = { path = "./crates/config" }
 
 [dev-dependencies]
-ports = { path = "./crates/ports" }
 sqlx = { version = "0.9.0", features = ["macros", "migrate"] }
-error = { path = "./crates/error" }
-adapters = { path = "./crates/adapters" }
 tokio = "1.54.1"
 redis = { version = "1.8.1", features = ["tokio-comp"] }
 dtor = "1.0.7"
-containers = { path = "./crates/containers" }
-test-utils = { path = "./crates/test-utils" }
+adapters = { path = "./crates/adapters" }
+error = { path = "./crates/error" }
+ports = { path = "./crates/ports" }
+
+containers = { path = "./utils/containers" }
+test-utils = { path = "./utils/test-utils" }

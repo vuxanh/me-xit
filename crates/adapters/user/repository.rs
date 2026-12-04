@@ -4,11 +4,16 @@ use sqlx::{
     postgres::{PgPoolOptions, PgRow},
 };
 
-use crate::user::queries::CREATE_USER;
+use crate::user::queries::{
+    CREATE_IMAGE, CREATE_USER, SELECT_USER_PROFILE_BY_USERNAME, UPDATE_USER_BY_ID,
+};
 
 use super::queries::SELECT_USER_PASSWORD_BY_USERNAME;
 use error::{UserError, UserResult};
-use ports::{GetUserPasswordDTO, RegisterUserCommandDTO, Repository, UserInfoQuery};
+use ports::{
+    RegisterUserCommand, Repository, UpdateProfileCommand, UploadImageCommand, UserInfoQuery,
+    UserPasswordView, UserProfileView,
+};
 
 #[derive(Debug)]
 pub struct PgRepository {
@@ -29,8 +34,8 @@ impl PgRepository {
 
 #[async_trait]
 impl Repository for PgRepository {
-    async fn register(&self, command: &RegisterUserCommandDTO) -> UserResult<()> {
-        let RegisterUserCommandDTO {
+    async fn register(&self, command: &RegisterUserCommand) -> UserResult<()> {
+        let RegisterUserCommand {
             id,
             username,
             password_hash,
@@ -52,11 +57,11 @@ impl Repository for PgRepository {
     async fn get_user_password_by_username(
         &self,
         query: &UserInfoQuery,
-    ) -> UserResult<GetUserPasswordDTO> {
+    ) -> UserResult<UserPasswordView> {
         let UserInfoQuery { username } = query;
         let password = sqlx::query(SELECT_USER_PASSWORD_BY_USERNAME)
             .bind(username)
-            .map(|row: PgRow| GetUserPasswordDTO {
+            .map(|row: PgRow| UserPasswordView {
                 password_hash: row.get("password_hash"),
             })
             .fetch_one(&self.pool)
@@ -64,6 +69,70 @@ impl Repository for PgRepository {
             .map_err(map_db_err)?;
 
         Ok(password)
+    }
+
+    async fn get_user_by_username(&self, query: &UserInfoQuery) -> UserResult<UserProfileView> {
+        let UserInfoQuery { username } = query;
+
+        let user = sqlx::query(SELECT_USER_PROFILE_BY_USERNAME)
+            .bind(username)
+            .map(|row: PgRow| UserProfileView {
+                id: row.get("id"),
+                username: row.get("username"),
+                display_name: row.get("display_name"),
+                avatar: row.get("avatar"),
+            })
+            .fetch_one(&self.pool)
+            .await
+            .map_err(map_db_err)?;
+
+        Ok(user)
+    }
+
+    async fn update_user(&self, command: &UpdateProfileCommand) -> UserResult<()> {
+        let UpdateProfileCommand {
+            id,
+            display_name,
+            avatar_id,
+        } = command;
+
+        sqlx::query(UPDATE_USER_BY_ID)
+            .bind(id)
+            .bind(display_name)
+            .bind(avatar_id)
+            .execute(&self.pool)
+            .await
+            .map_err(map_db_err)?;
+
+        Ok(())
+    }
+
+    async fn upload_image(&self, command: &UploadImageCommand) -> UserResult<()> {
+        let UploadImageCommand {
+            id,
+            uploaded_by,
+            object_key,
+            mime_type,
+            file_size_bytes,
+            width,
+            height,
+            purpose,
+        } = command;
+
+        sqlx::query(CREATE_IMAGE)
+            .bind(id)
+            .bind(uploaded_by)
+            .bind(object_key)
+            .bind(mime_type)
+            .bind(file_size_bytes)
+            .bind(width)
+            .bind(height)
+            .bind(purpose)
+            .execute(&self.pool)
+            .await
+            .map_err(map_db_err);
+
+        Ok(())
     }
 }
 

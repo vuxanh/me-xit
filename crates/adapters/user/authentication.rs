@@ -6,8 +6,8 @@ use domain::User;
 
 use ports::{
     Authenticator, BlacklistCachedPort, GetJtiExistsQuery, HasherPort, LoginCommand, LoginResponse,
-    LogoutCommand, RegisterCommand, Repository, TokenPort, UserInfoQuery, ValidateQuery,
-    ValidateResponse,
+    LogoutCommand, RegisterCommand, Repository, TokenPort, UpdateProfileCommand, UserInfoQuery,
+    ValidateQuery, ValidateResponse,
 };
 
 use error::{UserError, UserResult};
@@ -41,6 +41,17 @@ impl AuthenticationService {
     pub fn tokenizer(&self) -> &Box<dyn TokenPort> {
         &self.tokenizer
     }
+
+    async fn jti_exists_in_cache(&self, jti: &str) -> UserResult<bool> {
+        let exist = self
+            .blacklist_repo
+            .exist(&GetJtiExistsQuery {
+                jti: jti.to_owned(),
+            })
+            .await?;
+
+        Ok(exist)
+    }
 }
 
 #[async_trait]
@@ -50,12 +61,12 @@ impl Authenticator for AuthenticationService {
 
         let password_hash = self.hasher.hash(password)?;
 
-        let user = User::new(
-            &Uuid::new_v4().to_string(),
-            username,
-            &password_hash,
-            Utc::now().timestamp(),
-        )?;
+        let user = User::builder()
+            .id(Uuid::new_v4())
+            .username(username)?
+            .password_hash(password_hash)
+            .created_at(Utc::now())
+            .build();
 
         self.repo.register(&user.try_into()?).await?;
 
@@ -68,7 +79,7 @@ impl Authenticator for AuthenticationService {
         let user = self
             .repo
             .get_user_password_by_username(&UserInfoQuery {
-                username: username.to_string(),
+                username: username.to_owned(),
             })
             .await?;
 
@@ -89,24 +100,41 @@ impl Authenticator for AuthenticationService {
     async fn handle_validate(&self, query: &ValidateQuery) -> UserResult<ValidateResponse> {
         let claim = query.claim.clone();
 
-        let exist = self
-            .blacklist_repo
-            .exist(&GetJtiExistsQuery { jti: claim.jti })
-            .await?;
-
-        if !exist {
-            return Ok(ValidateResponse {
-                username: claim.username,
-                role: claim.role,
-            });
+        if self.jti_exists_in_cache(&claim.jti).await? {
+            return Err(UserError::InvalidToken("Token not verified".to_string()));
         }
 
-        Err(UserError::InvalidToken("Token not verified".to_string()))
+        Ok(ValidateResponse {
+            username: claim.username,
+            role: claim.role,
+        })
     }
 
     async fn handle_logout(&self, command: &LogoutCommand) -> UserResult<()> {
         let LogoutCommand { claim } = command;
 
         self.blacklist_repo.add(&claim.jti, claim.exp).await
+    }
+
+    async fn handle_update_profile(&self, command: &UpdateProfileCommand) -> UserResult<()> {
+        let UpdateProfileCommand {
+            username,
+            display_name,
+            image_url,
+            jti,
+        } = command;
+
+        if self.jti_exists_in_cache(jti).await? {
+            return Err(UserError::InvalidToken("Token not verified".to_string()));
+        }
+
+        let user = self
+            .repo
+            .get_user_by_username(&UserInfoQuery {
+                username: username.to_owned(),
+            })
+            .await?;
+
+        Ok(())
     }
 }

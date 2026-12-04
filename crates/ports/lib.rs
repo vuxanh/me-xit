@@ -1,6 +1,6 @@
 mod user;
 
-pub use user::authentication::*;
+pub use user::authentication::Authenticator;
 pub use user::blacklist::*;
 pub use user::hasher::*;
 pub use user::repository::*;

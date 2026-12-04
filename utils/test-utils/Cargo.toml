@@ -6,7 +6,7 @@ edition = "2024"
 [dependencies]
 tokio = { version = "1.54.1", features = ["sync"] }
 containers = { path = "../containers" }
-config = { path = "../config" }
+config = { path = "../../crates/config" }
 sqlx = "0.9.1"
 
 [lib]

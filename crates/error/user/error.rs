@@ -11,6 +11,12 @@ pub enum UserError {
     #[error("User already exists")]
     AlreadyExists,
 
+    #[error("User details missing {0}")]
+    AccountMalformed(String),
+
+    #[error("Image malformed {0}")]
+    AccountImageMalformed(String),
+
     // ========
     /// Cache errors
     /// Blacklist cache generic errors

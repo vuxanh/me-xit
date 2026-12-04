@@ -1,34 +1,33 @@
 use core::fmt;
 
-use error::{UserError, UserResult};
 use regex::Regex;
 
-#[derive(Debug)]
+use crate::user::{UserDomainError, UserDomainResult};
+
+#[derive(Debug, Clone)]
 pub struct Username {
     content: String,
 }
 
 impl Username {
-    pub fn new(content: &str) -> UserResult<Self> {
+    pub fn new(content: &str) -> UserDomainResult<Self> {
         if content.trim().is_empty() {
-            return Err(error("username is empty"));
+            return Err(UserDomainError::UsernameEmpty);
         }
 
         if content.len() < 3 {
-            return Err(error("username is less than 3 characters"));
+            return Err(UserDomainError::UsernameTooShort);
         }
 
         if content.len() > 20 {
-            return Err(error("username is more than 20 characters"));
+            return Err(UserDomainError::UsernameTooLong);
         }
 
         let regex =
-            Regex::new(r"[a-zA-Z0-9_]").map_err(|e| UserError::CodecError(e.to_string()))?;
+            Regex::new(r"[a-zA-Z0-9_]").map_err(|e| UserDomainError::Parse(e.to_string()))?;
 
         if !regex.is_match(content) {
-            return Err(error(
-                "username should contain only alphanumeric characters",
-            ));
+            return Err(UserDomainError::UsernameIllegal);
         }
 
         Ok(Self {
@@ -43,17 +42,11 @@ impl fmt::Display for Username {
     }
 }
 
-fn error(text: &str) -> UserError {
-    UserError::InvalidCredentials(text.to_string())
-}
-
 #[cfg(test)]
 mod test {
     use std::assert_matches;
 
-    use error::UserError;
-
-    use crate::user::username::Username;
+    use crate::user::{UserDomainError, username::Username};
 
     #[test]
     fn new_works() {
@@ -68,9 +61,7 @@ mod test {
 
         assert!(name.is_err());
 
-        assert_matches!(
-            name.unwrap_err(),  UserError::InvalidCredentials(m) if m == "username is empty"
-        );
+        assert_matches!(name.unwrap_err(), UserDomainError::UsernameEmpty);
     }
 
     #[test]
@@ -79,9 +70,7 @@ mod test {
 
         assert!(name.is_err());
 
-        assert_matches!(
-            name.unwrap_err(),  UserError::InvalidCredentials(m) if m == "username is less than 3 characters"
-        );
+        assert_matches!(name.unwrap_err(), UserDomainError::UsernameTooShort);
     }
 
     #[test]
@@ -90,9 +79,7 @@ mod test {
 
         assert!(name.is_err());
 
-        assert_matches!(
-            name.unwrap_err(),  UserError::InvalidCredentials(m) if m == "username is more than 20 characters"
-        );
+        assert_matches!(name.unwrap_err(), UserDomainError::UsernameTooLong);
     }
 
     #[test]
@@ -101,8 +88,6 @@ mod test {
 
         assert!(name.is_err());
 
-        assert_matches!(
-            name.unwrap_err(),  UserError::InvalidCredentials(m) if m == "username should contain only alphanumeric characters"
-        );
+        assert_matches!(name.unwrap_err(), UserDomainError::UsernameIllegal);
     }
 }

@@ -26,12 +26,12 @@ dotenvy = "0.15.7"
 domain = { path = "../domain" }
 error = { path = "../error" }
 ports = { path = "../ports" }
-macros = { path = "../macros" }
+macros = { path = "../../utils/macros" }
 config = { path = "../config" }
 dtor = "1.0.7"
 
 [dev-dependencies]
-test-utils = { path = "../test-utils" }
+test-utils = { path = "../../utils/test-utils" }
 
 
 [lib]

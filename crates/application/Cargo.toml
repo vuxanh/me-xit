@@ -1,0 +1,14 @@
+[package]
+name = "application"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+async-trait = "0.1.92"
+mockall = "0.15.0"
+thiserror = "2.0.21"
+domain = { path = "../domain" }
+chrono = "0.4.45"
+
+[lib]
+path = "lib.rs"
